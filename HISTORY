@@ -7,6 +7,8 @@ Version 8.0.0
 Unreleased
 
 Features:
+* Added README documentation with the current feature list and application screenshots
+* Added license information to the README
 * PHP 8.x compatibility (verified on PHP 8.5): replaced constructs removed in PHP 8 (&new, each()) and fixed deprecations (non-canonical (double)/(integer) casts, dynamic properties, ${var} interpolation, null array offsets)
 * PostgreSQL 19 compatibility (verified against a PostgreSQL 19.0 server); PostgreSQL versions above 14 are served by the generic Postgres driver
 * Replaced the bundled ADODB layer with a PDO (pdo_pgsql) based compatibility layer; the native pgsql handle is retained for COPY ... FROM STDIN
