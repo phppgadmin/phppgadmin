@@ -1,6 +1,6 @@
 # phpPgAdmin
 
-phpPgAdmin is a web application for managing PostgreSQL servers and databases through a browser. This fork targets PHP 8.0 or later and supports PostgreSQL up to version 19.
+phpPgAdmin is a web-based PostgreSQL administration tool with PHP 8+ support, PostgreSQL 19 compatibility, PDO connectivity, SQL import and export, and a resizable sidebar interface.
 
 ## Available features
 
