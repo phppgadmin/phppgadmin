@@ -20,26 +20,8 @@ class Connection {
 	 * @param $fetchMode Defaults to associative.  Override for different behaviour
 	 */
 	function __construct($host, $port, $sslmode, $user, $password, $database, $fetchMode = ADODB_FETCH_ASSOC) {
-		$this->conn = ADONewConnection('postgres7');
+		$this->conn = new DbConnection($host, $port, $sslmode, $user, $password, $database);
 		$this->conn->setFetchMode($fetchMode);
-
-		// Ignore host if null
-		if ($host === null || $host == '')
-			if ($port !== null && $port != '')
-				$pghost = ':'.$port;
-			else
-				$pghost = '';
-		else
-			$pghost = "{$host}:{$port}";
-
-		// Add sslmode to $pghost as needed
-                if (($sslmode == 'disable') || ($sslmode == 'allow') || ($sslmode == 'prefer') || ($sslmode == 'require')) {
-                        $pghost .= ':'.$sslmode;
-                } elseif ($sslmode == 'legacy') {
-                        $pghost .= ' requiressl=1';
-                }
-
-		$this->conn->connect($pghost, $user, $password, $database);
 	}
 
 	/**
@@ -52,11 +34,15 @@ class Connection {
 	 */
 	function getDriver(&$description) {
 
-		$v = pg_version($this->conn->_connectionID);
-		if (isset($v['server'])) $version = $v['server'];
-		
+		$version = null;
+
+		if ($this->conn->_connectionID !== false) {
+			$v = @pg_version($this->conn->_connectionID);
+			if (isset($v['server'])) $version = $v['server'];
+		}
+
 		// If we didn't manage to get the version without a query, query...
-		if (!isset($version)) {
+		if ($version === null) {
 			$adodb = new ADODB_base($this->conn);
 	
 			$sql = "SELECT VERSION() AS version";
@@ -103,7 +89,7 @@ class Connection {
 		/* All <7.4 versions are not supported */
 		// if major version is 7 or less and wasn't cought in the
 		// switch/case block, we have an unsupported version.
-		if ((int)substr($version, 0, 1) < 8)
+		if ((int) $version < 8)
 			return null;
 
 		// If unknown version, then default to latest driver
@@ -116,7 +102,11 @@ class Connection {
 	 * @return Error string
 	 */
 	function getLastError() {		
-		return pg_last_error($this->conn->_connectionID);
+		if ($this->conn->_connectionID !== false) {
+			$err = @pg_last_error($this->conn->_connectionID);
+			if ($err) return $err;
+		}
+		return $this->conn->ErrorMsg();
 	}
 }
 

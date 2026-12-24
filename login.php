@@ -27,6 +27,33 @@
 	$md5_server = md5($_REQUEST['server']);
 ?>
 
+<style type="text/css">
+	#loginLoading {
+		display: none;
+		align-items: center;
+		gap: 6px;
+		margin-left: 8px;
+		vertical-align: middle;
+		color: #4b5b3a;
+	}
+	#loginLoading .login-spinner {
+		display: inline-block;
+		width: 13px;
+		height: 13px;
+		border: 2px solid #c3ccb8;
+		border-top-color: #4b5b3a;
+		border-radius: 50%;
+		animation: login-spin 0.7s linear infinite;
+	}
+	@keyframes login-spin {
+		to { transform: rotate(360deg); }
+	}
+	input#loginSubmit[disabled] {
+		opacity: 0.6;
+		cursor: default;
+	}
+</style>
+
 <form id="login_form" action="redirect.php" method="post" name="login_form">
 <?php
 	if (!empty($_POST)) $vars =& $_POST;
@@ -51,7 +78,13 @@
 <?php if (sizeof($conf['servers']) > 1) : ?>
 	<p><input type="checkbox" id="loginShared" name="loginShared" <?php echo isset($_POST['loginShared']) ? 'checked="checked"' : '' ?> /><label for="loginShared"><?php echo $lang['strtrycred'] ?></label></p>
 <?php endif; ?>
-	<p><input type="submit" name="loginSubmit" value="<?php echo $lang['strlogin']; ?>" /></p>
+	<p>
+		<input type="submit" id="loginSubmit" name="loginSubmit" value="<?php echo $lang['strlogin']; ?>" />
+		<span id="loginLoading" role="status" aria-live="polite">
+			<span class="login-spinner" aria-hidden="true"></span>
+			<span class="login-loading-text"><?php echo $lang['strloading']; ?></span>
+		</span>
+	</p>
 </form>
 
 <script type="text/javascript">
@@ -62,6 +95,19 @@
 	} else {
 		pword.focus();
 	}
+
+	// Show a progress indicator and prevent double submits while the
+	// browser waits for the server to process the login.
+	document.login_form.addEventListener('submit', function() {
+		var btn = document.getElementById('loginSubmit');
+		if (btn) {
+			btn.disabled = true;
+		}
+		var loading = document.getElementById('loginLoading');
+		if (loading) {
+			loading.style.display = 'inline-flex';
+		}
+	});
 </script>
 
 <?php

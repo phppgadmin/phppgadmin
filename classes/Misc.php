@@ -456,7 +456,7 @@
 		 * Creates a database accessor
 		 */
 		function getDatabaseAccessor($database, $server_id = null) {
-			global $lang, $conf, $misc, $_connection;
+			global $lang, $conf, $misc, $_connection, $postgresqlMinVer;
 
 			$server_info = $this->getServerInfo($server_id);
 
@@ -519,7 +519,7 @@
 		 * @param $title The title of the page
 		 * @param $script script tag
 		 */
-		function printHeader($title = '', $script = null, $frameset = false) {
+		function printHeader($title = '', $script = null, $frameset = false, $inLayout = false) {
 			global $appName, $lang, $_no_output, $conf, $plugin_manager;
 
 			if (!isset($_no_output)) {
@@ -544,11 +544,42 @@
 				echo "<link rel=\"shortcut icon\" href=\"images/themes/{$conf['theme']}/Favicon.ico\" type=\"image/vnd.microsoft.icon\" />\n";
 				echo "<link rel=\"icon\" type=\"image/png\" href=\"images/themes/{$conf['theme']}/Introduction.png\" />\n";
 				echo "<script type=\"text/javascript\" src=\"libraries/js/jquery.js\"></script>";
+				echo "<script type=\"text/javascript\">var PPAAsync = {loading: '",
+				str_replace("'", "\\'", $lang['strloading']), "', importLog: '",
+				str_replace("'", "\\'", $lang['strimportlog']), "', exportResult: '",
+				str_replace("'", "\\'", $lang['strexportresult']), "', close: '",
+				str_replace("'", "\\'", $lang['strclose']), "', importProgress: '",
+				str_replace("'", "\\'", $lang['strimportprogress']), "', importUploadComplete: '",
+				str_replace("'", "\\'", $lang['strimportuploadcomplete']), "', importUploadProgress: '",
+				str_replace("'", "\\'", $lang['strimportuploadprogress']), "', importError: '",
+				str_replace("'", "\\'", $lang['strimportfailed']), "', importHttpError: '",
+				str_replace("'", "\\'", $lang['strimporthttperror']), "', importStreamError: '",
+				str_replace("'", "\\'", $lang['strimportstreamerror']), "', importIncomplete: '",
+				str_replace("'", "\\'", $lang['strimportincomplete']), "', importNetworkError: '",
+				str_replace("'", "\\'", $lang['strimportnetworkerror']), "', importAborted: '",
+				str_replace("'", "\\'", $lang['strimportaborted']), "'};</script>\n";
+				echo "<script type=\"text/javascript\">var PPASQL = {close: '",
+					str_replace("'", "\\'", $lang['strclose']), "'};</script>\n";
+				echo "<script type=\"text/javascript\" src=\"js/asyncform.js\"></script>";
+				echo "<script type=\"text/javascript\" src=\"js/sqlmodal.js?v=", filemtime(__DIR__ . '/../js/sqlmodal.js'), "\"></script>";
+				if (!isset($conf['autocomplete']) || $conf['autocomplete'] != 'disable') {
+					echo "<script type=\"text/javascript\" src=\"js/sqlautocomplete.js\"></script>";
+				}
 				echo "<script type=\"text/javascript\">// <!-- \n";
 				echo "$(function() { \n";
 				echo "  if (window.parent.frames.length > 1)\n";
 				echo "    $('#csstheme', window.parent.frames[0].document).attr('href','themes/{$conf['theme']}/global.css');\n";
 				echo "}); // --></script>\n";
+				// Any page opened outside the main layout (deep link, new tab,
+				// bookmark) is pulled back into the layout so the sidebar is
+				// always available.
+				if (!$inLayout) {
+					echo "<script type=\"text/javascript\">// <!-- \n";
+					echo "if (window.top === window.self) { \n";
+					echo "  var __ppaPage = location.pathname.split('/').pop(); \n";
+					echo "  location.replace('index.php?detail=' + encodeURIComponent(__ppaPage + location.search)); \n";
+					echo "} // --></script>\n";
+				}
 				echo "<title>", htmlspecialchars($appName);
 				if ($title != '') echo htmlspecialchars(" - {$title}");
 				echo "</title>\n";
@@ -573,12 +604,13 @@
 		 * @param $doBody True to output body tag, false otherwise
 		 */
 		function printFooter($doBody = true) {
-			global $_reload_browser, $_reload_drop_database;
+			global $_reload_browser, $_reload_drop_database, $_reload_detail;
 			global $lang, $_no_bottom_link;
 
 			if ($doBody) {
 				if (isset($_reload_browser)) $this->printReload(false);
 				elseif (isset($_reload_drop_database)) $this->printReload(true);
+				elseif (isset($_reload_detail)) $this->printReload(false, false, true);
 				if (!isset($_no_bottom_link)) 
 					echo "<a href=\"#\" class=\"bottom_link\">".$lang['strgotoppage']."</a>";
 
@@ -607,13 +639,23 @@
 		/**
 		 * Outputs JavaScript code that will reload the browser
 		 * @param $database True if dropping a database, false otherwise
+		 * @param $detailOnly Reload only the content frame
 		 */
-		function printReload($database) {
+		function printReload($database, $async = false, $detailOnly = false) {
 			echo "<script type=\"text/javascript\">\n";
-			if ($database)
-				echo "\tparent.frames.browser.location.href=\"browser.php\";\n";
-			else
-				echo "\tparent.frames.browser.location.reload();\n";
+			if ($detailOnly) {
+				echo "\tif (window.name === 'ppa_sql_frame' && top.frames && top.frames.detail && top.frames.detail.PPASQL && top.frames.detail.PPASQL.markDetailRefreshOnClose) {\n";
+				echo "\t\ttop.frames.detail.PPASQL.markDetailRefreshOnClose();\n";
+				echo "\t} else if (top.frames && top.frames.detail) top.frames.detail.location.reload();\n";
+			} else {
+				echo "\tif (top.frames && top.frames.browser) {\n";
+				if ($database)
+					echo "\t\ttop.frames.browser.location.href=\"browser.php\";\n";
+				else
+					echo "\t\ttop.frames.browser.location.reload();\n";
+				echo "\t\tif (window.name === 'ppa_sql_frame' && top.frames.detail) top.frames.detail.location.reload();\n";
+				echo "\t}\n";
+			}
 			echo "</script>\n";
 		}
 
@@ -803,13 +845,7 @@
 							'help'  => 'pg.tablespace',
 							'icon'  => 'Tablespaces',
 						),
-						'export' => array (
-							'title' => $lang['strexport'],
-							'url'   => 'all_db.php',
-							'urlvars' => array('subject' => 'server', 'action' => 'export'),
-							'hide'  => (!$this->isDumpEnabled()),
-							'icon'  => 'Export',
-						),
+
 					));
 					break;
 				case 'database':
@@ -899,6 +935,13 @@
 							'hide'  => (!$this->isDumpEnabled()),
 							'tree'  => false,
 							'icon'  => 'Export',
+						),
+						'import' => array (
+							'title' => $lang['strimport'],
+							'url'   => 'database.php',
+							'urlvars' => array('subject' => 'database', 'action' => 'import'),
+							'tree'  => false,
+							'icon'  => 'Import',
 						),
 					);
 					break;
@@ -1412,35 +1455,13 @@
 				$this->printLinksList($toplinks, 'toplink');
 				echo "</td>";
 
-				$sql_window_id = htmlentities('sqledit:'.$_REQUEST['server']);
-				$history_window_id = htmlentities('history:'.$_REQUEST['server']);
-
-				echo "<script type=\"text/javascript\">
-						$('#toplink_sql').on('click', function() {
-							window.open($(this).attr('href'),'{$sql_window_id}','toolbar=no,width=700,height=500,resizable=yes,scrollbars=yes').focus();
-							return false;
-						});
-
-						$('#toplink_history').on('click', function() {
-							window.open($(this).attr('href'),'{$history_window_id}','toolbar=no,width=700,height=500,resizable=yes,scrollbars=yes').focus();
-							return false;
-						});
-
-						$('#toplink_find').on('click', function() {
-							window.open($(this).attr('href'),'{$sql_window_id}','toolbar=no,width=700,height=500,resizable=yes,scrollbars=yes').focus();
-							return false;
-						});
-						";
-
 				if (isset($_SESSION['sharedUsername'])) {
-					printf("
+					printf("<script type=\"text/javascript\">
 						$('#toplink_logout').on('click', function() {
 							return confirm('%s');
-						});", str_replace("'", "\'", $lang['strconfdropcred']));
+						});
+						</script>", str_replace("'", "\'", $lang['strconfdropcred']));
 				}
-
-				echo "
-				</script>";
 			}
 			else {
 				echo "<span class=\"appname\">{$appName}</span> <span class=\"version\">{$appVersion}</span>";
@@ -1802,21 +1823,57 @@
 			if (!is_string($strIniSize))
 				return false;
 
-			if (!preg_match ('/^(\d+)([bkm]*)$/i', $strIniSize,$a_IniParts))
+			if (!preg_match ('/^(\d+)([bkmg]*)$/i', $strIniSize,$a_IniParts))
 				return false;
 
-			$nSize = (double) $a_IniParts[1];
+			$nSize = (float) $a_IniParts[1];
 			$strUnit = strtolower($a_IniParts[2]);
 
 			switch($strUnit) {
+				case 'g':
+					return ($nSize * (float) 1073741824);
 				case 'm':
-					return ($nSize * (double) 1048576);
+					return ($nSize * (float) 1048576);
 				case 'k':
-					return ($nSize * (double) 1024);
+					return ($nSize * (float) 1024);
 				case 'b':
 				default:
 					return $nSize;
 			}
+		}
+
+		/**
+		 * Formats a byte count into a human readable string.
+		 * @param $bytes Size in bytes
+		 * @return A string such as "2 GB" or "512 KB"
+		 */
+		function formatBytes($bytes) {
+			$bytes = (float) $bytes;
+			if ($bytes >= 1073741824)
+				return round($bytes / 1073741824, 2) . ' GB';
+			if ($bytes >= 1048576)
+				return round($bytes / 1048576, 2) . ' MB';
+			if ($bytes >= 1024)
+				return round($bytes / 1024, 2) . ' KB';
+			return $bytes . ' B';
+		}
+
+		/**
+		 * Determines the effective maximum upload size from the current PHP
+		 * configuration.  Both upload_max_filesize and post_max_size limit an
+		 * uploaded file, so the smaller of the two applies.
+		 * @return Maximum number of bytes, or false if uploads are unavailable
+		 */
+		function getUploadLimit() {
+			if (!ini_get('file_uploads'))
+				return false;
+			$max_file = $this->inisizeToBytes(ini_get('upload_max_filesize'));
+			if (!($max_file > 0))
+				return false;
+			$post_max = $this->inisizeToBytes(ini_get('post_max_size'));
+			if ($post_max > 0 && $post_max < $max_file)
+				return $post_max;
+			return $max_file;
 		}
 
 		/**
@@ -2408,7 +2465,7 @@
 				$server_id = $_REQUEST['server'];
 
 			// Check for the server in the logged-in list
-			if (isset($_SESSION['webdbLogin'][$server_id]))
+			if ($server_id !== null && isset($_SESSION['webdbLogin'][$server_id]))
 				return $_SESSION['webdbLogin'][$server_id];
 
 			// Otherwise, look for it in the conf file
@@ -2648,6 +2705,98 @@
 				return false;
 
 			return $fksprops;
+		}
+
+		/**
+		 * Decompress an uploaded file when it is gzip (.gz) or zip (.zip)
+		 * compressed, so that the import pages can consume the raw data.
+		 * @param $tmp_name Temporary path of the uploaded file
+		 * @param $name Original client file name (used to detect the format)
+		 * @param &$is_temp Set to true when a temporary file was created and
+		 *                  should be removed by the caller when finished
+		 * @return Path to a readable file, or false on failure
+		 */
+		function decompressUploadedFile($tmp_name, $name, &$is_temp) {
+			$is_temp = false;
+			$lower = strtolower($name);
+
+			if (substr($lower, -3) === '.gz') {
+				// A file named .gz may not actually be gzip compressed: the
+				// server level export (pg_dumpall) cannot compress its output,
+				// yet it is offered as "Download compressed with gzip".  When
+				// the gzip magic bytes are absent, treat the upload as plain
+				// SQL instead of failing to decompress it.
+				if (file_get_contents($tmp_name, false, null, 0, 2) !== "\x1f\x8b")
+					return $tmp_name;
+
+				if (!function_exists('gzopen')) return false;
+
+				$out = tempnam(sys_get_temp_dir(), 'ppa_');
+				if ($out === false) return false;
+
+				$in = gzopen($tmp_name, 'rb');
+				$outfd = fopen($out, 'wb');
+				if ($in === false || $outfd === false) {
+					if ($in !== false) gzclose($in);
+					if ($outfd !== false) fclose($outfd);
+					@unlink($out);
+					return false;
+				}
+
+				while (!gzeof($in))
+					fwrite($outfd, gzread($in, 262144));
+
+				gzclose($in);
+				fclose($outfd);
+				$is_temp = true;
+				return $out;
+			}
+
+			if (substr($lower, -4) === '.zip') {
+				// Likewise, only treat the upload as a zip archive when the
+				// local file header signature is present.
+				if (strncmp(file_get_contents($tmp_name, false, null, 0, 4), "PK\x03\x04", 4) !== 0)
+					return $tmp_name;
+
+				if (!class_exists('ZipArchive')) return false;
+
+				$zip = new ZipArchive();
+				if ($zip->open($tmp_name) !== true) return false;
+
+				// Use the first regular file entry in the archive
+				$entry = null;
+				for ($i = 0; $i < $zip->numFiles; $i++) {
+					$stat = $zip->statIndex($i);
+					if ($stat !== false && substr($stat['name'], -1) !== '/') {
+						$entry = $stat['name'];
+						break;
+					}
+				}
+				if ($entry === null) { $zip->close(); return false; }
+
+				$in = $zip->getStream($entry);
+				$out = tempnam(sys_get_temp_dir(), 'ppa_');
+				$outfd = ($out !== false) ? fopen($out, 'wb') : false;
+				if ($in === false || $outfd === false) {
+					if ($in !== false) fclose($in);
+					if ($outfd !== false) fclose($outfd);
+					if ($out !== false) @unlink($out);
+					$zip->close();
+					return false;
+				}
+
+				while (!feof($in))
+					fwrite($outfd, fread($in, 262144));
+
+				fclose($in);
+				fclose($outfd);
+				$zip->close();
+				$is_temp = true;
+				return $out;
+			}
+
+			// Not compressed: hand back the original upload path untouched
+			return $tmp_name;
 		}
 	}
 ?>

@@ -525,15 +525,15 @@
 		if ($save_history && is_object($rs) && ($type == 'QUERY')) //{
 			$misc->saveScriptHistory($_REQUEST['query']);
 
-		echo '<form method="POST" action="'.$_SERVER['REQUEST_URI'].'"><textarea width="90%" name="query" rows="5" cols="100" resizable="true">';
+		echo '<form method="POST" action="'.$_SERVER['REQUEST_URI'].'" data-loading=""><textarea width="90%" name="query" rows="5" cols="100" resizable="true">';
 		if (isset($_REQUEST['query'])) {
 			$query = $_REQUEST['query'];
 		} else {
-			$query = "SELECT * FROM ".pg_escape_identifier($_REQUEST['schema']);
+			$query = "SELECT * FROM ".$data->conn->escapeIdentifier($_REQUEST['schema']);
 			if ($_REQUEST['subject'] == 'view') {
-				$query = "{$query}.".pg_escape_identifier($_REQUEST['view']).";";
+				$query = "{$query}.".$data->conn->escapeIdentifier($_REQUEST['view']).";";
 			} else {
-				$query = "{$query}.".pg_escape_identifier($_REQUEST['table']).";";
+				$query = "{$query}.".$data->conn->escapeIdentifier($_REQUEST['table']).";";
 			}
 		}
 		//$query = isset($_REQUEST['query'])? $_REQUEST['query'] : "select * from {$_REQUEST['schema']}.{$_REQUEST['table']};";

@@ -183,7 +183,7 @@ class Postgres extends ADODB_base {
 	function clean(&$str) {
 		if ($str === null) return null;
 		$str = str_replace("\r\n","\n",$str);
-		$str = pg_escape_string($str);
+		$str = $this->conn->escapeString($str);
 		return $str;
 	}
 
@@ -219,7 +219,7 @@ class Postgres extends ADODB_base {
 	function arrayClean(&$arr) {
 		foreach ($arr as $k => $v) {
 			if ($v === null) continue;
-			$arr[$k] = pg_escape_string($v);
+			$arr[$k] = $this->conn->escapeString($v);
 		}
 		return $arr;
 	}
@@ -242,6 +242,9 @@ class Postgres extends ADODB_base {
 	 */
 	function printField($name, $value, $type, $extras = array()) {
 		global $lang;
+
+		// A NULL value (eg. a new row) is rendered as an empty field.
+		if ($value === null) $value = '';
 
 		// Determine actions string
 		$extra_str = '';
@@ -511,7 +514,7 @@ class Postgres extends ADODB_base {
 	 * @return The encoding.  eg. SQL_ASCII, UTF-8, etc.
 	 */
 	function getDatabaseEncoding() {
-		return pg_parameter_status($this->conn->_connectionID, 'server_encoding');
+		return $this->conn->parameterStatus('server_encoding');
 	}
 
 	/**
@@ -6517,7 +6520,7 @@ class Postgres extends ADODB_base {
 		$this->clean($username);
 
 		if (empty($usename)) {
-			$val = pg_parameter_status($this->conn->_connectionID, 'is_superuser');
+			$val = $this->conn->parameterStatus('is_superuser');
 			if ($val !== false) return $val == 'on';
 		}
 
@@ -7440,28 +7443,60 @@ class Postgres extends ADODB_base {
 	}
 
 	/**
-	 * Executes an SQL script as a series of SQL statements.  Returns
-	 * the result of the final step.  This is a very complicated lexer
-	 * based on the REL7_4_STABLE src/bin/psql/mainloop.c lexer in
-	 * the PostgreSQL source code.
-	 * XXX: It does not handle multibyte languages properly.
+	 * Executes an SQL script uploaded through $_FILES as a series of SQL
+	 * statements.  Returns the result of the final step.
 	 * @param $name Entry in $_FILES to use
 	 * @param $callback (optional) Callback function to call with each query,
-	                               its result and line number.
+	 *        its result and line number.
 	 * @return True for general success, false on any failure.
 	 */
 	function executeScript($name, $callback = null) {
-		global $data;
-
-		// This whole function isn't very encapsulated, but hey...
-		$conn = $data->conn->_connectionID;
 		if (!is_uploaded_file($_FILES[$name]['tmp_name'])) return false;
 
 		$fd = fopen($_FILES[$name]['tmp_name'], 'r');
 		if (!$fd) return false;
 
+		$filename = isset($_FILES[$name]['name']) ? $_FILES[$name]['name'] : $name;
+
+		return $this->_executeScriptStream($fd, $callback, $filename);
+	}
+
+	/**
+	 * Executes an SQL script stored on disk as a series of SQL statements.
+	 * Returns the result of the final step.
+	 * @param $path Path to the script file
+	 * @param $callback (optional) Callback function to call with each query,
+	 *        its result and line number.
+	 * @return True for general success, false on any failure.
+	 */
+	function executeScriptFile($path, $callback = null, $progress_callback = null) {
+		$fd = fopen($path, 'r');
+		if (!$fd) return false;
+
+		return $this->_executeScriptStream($fd, $callback, basename($path), $progress_callback);
+	}
+
+	/**
+	 * Runs the SQL lexer over an open stream.  This is a very complicated
+	 * lexer based on the REL7_4_STABLE src/bin/psql/mainloop.c lexer in
+	 * the PostgreSQL source code.
+	 * XXX: It does not handle multibyte languages properly.
+	 * @param $fd Open stream (closed by this method)
+	 * @param $callback (optional) Callback function to call with each query,
+	 *        its result, line number and the script file name.
+	 * @param $filename Name of the script, forwarded to the callback
+	 * @return True for general success, false on any failure.
+	 */
+	function _executeScriptStream($fd, $callback = null, $filename = '', $progress_callback = null) {
+		global $data;
+
+		// This whole function isn't very encapsulated, but hey...
+		// The native pgsql handle is required for COPY ... FROM STDIN.
+		$conn = $this->conn->pgHandle();
+		if ($conn === false) return false;
+
 		// Build up each SQL statement, they can be multiline
-		$query_buf = null;
+		$query_buf = '';
 		$query_start = 0;
 		$in_quote = 0;
 		$in_xcomment = 0;
@@ -7481,6 +7516,21 @@ class Postgres extends ADODB_base {
 
 			// Nothing left on line? Then ignore...
 			if (trim($line) == '') continue;
+
+			/*
+			 * Skip psql meta-commands (for example \restrict, \unrestrict and
+			 * \connect) that pg_dump/pg_dumpall emit.  They are not SQL and
+			 * would otherwise be glued onto the next statement and rejected
+			 * by the server, breaking a dump/restore round trip.  Only skip
+			 * them when no quote, dollar quote, block comment or partial
+			 * statement is open, so a backslash that starts a line inside a
+			 * string body is preserved.
+			 */
+			if ($in_quote === 0 && $dol_quote === null && $in_xcomment === 0 &&
+				trim($query_buf) === '' &&
+				substr(ltrim($line), 0, 1) === '\\') {
+				continue;
+			}
 
 		    $len = strlen($line);
 		    $query_start = 0;
@@ -7599,27 +7649,39 @@ class Postgres extends ADODB_base {
 					/* is there anything in the query_buf? */
 					if (trim($query_buf))
 					{
+						if ($progress_callback !== null)
+							call_user_func($progress_callback, $query_buf, $lineno, $filename);
+
 						// Execute the query. PHP cannot execute
 						// empty queries, unlike libpq
 						$res = @pg_query($conn, $query_buf);
 
 						// Call the callback function for display
-						if ($callback !== null) $callback($query_buf, $res, $lineno);
+						if ($callback !== null) $callback($query_buf, $res, $lineno, $filename);
             			// Check for COPY request
-            			if (pg_result_status($res) == 4) { // 4 == PGSQL_COPY_FROM
-            				while (!feof($fd)) {
-            					$copy = fgets($fd, 32768);
-            					$lineno++;
-            					pg_put_line($conn, $copy);
-            					if ($copy == "\\.\n" || $copy == "\\.\r\n") {
-            						pg_end_copy($conn);
-            						break;
-            					}
-            				}
-            			}
+							if ($res !== false && pg_result_status($res) == 4) { // 4 == PGSQL_COPY_FROM
+								$copy_bytes = 0;
+								$next_copy_progress = 10485760;
+								while (!feof($fd)) {
+									$copy = fgets($fd, 32768);
+									if ($copy === false) break;
+									$lineno++;
+									pg_put_line($conn, $copy);
+									if ($copy == "\\.\n" || $copy == "\\.\r\n") {
+										if (pg_end_copy($conn) && $progress_callback !== null)
+											call_user_func($progress_callback, $query_buf, $lineno, $filename, $copy_bytes, true);
+										break;
+									}
+									$copy_bytes += strlen($copy);
+									if ($progress_callback !== null && $copy_bytes >= $next_copy_progress) {
+										call_user_func($progress_callback, $query_buf, $lineno, $filename, $copy_bytes);
+										$next_copy_progress += 10485760;
+									}
+								}
+							}
             		}
 
-					$query_buf = null;
+					$query_buf = '';
 					$query_start = $i + $thislen;
     			}
 
@@ -7662,20 +7724,32 @@ class Postgres extends ADODB_base {
 		 */
     	if (strlen($query_buf) > 0 && strspn($query_buf, " \t\n\r") != strlen($query_buf))
     	{
+			if ($progress_callback !== null)
+				call_user_func($progress_callback, $query_buf, $lineno, $filename);
+
 			// Execute the query
 			$res = @pg_query($conn, $query_buf);
 
 			// Call the callback function for display
-			if ($callback !== null) $callback($query_buf, $res, $lineno);
+			if ($callback !== null) $callback($query_buf, $res, $lineno, $filename);
 			// Check for COPY request
-			if (pg_result_status($res) == 4) { // 4 == PGSQL_COPY_FROM
+			if ($res !== false && pg_result_status($res) == 4) { // 4 == PGSQL_COPY_FROM
+				$copy_bytes = 0;
+				$next_copy_progress = 10485760;
 				while (!feof($fd)) {
 					$copy = fgets($fd, 32768);
+					if ($copy === false) break;
 					$lineno++;
 					pg_put_line($conn, $copy);
 					if ($copy == "\\.\n" || $copy == "\\.\r\n") {
-						pg_end_copy($conn);
+						if (pg_end_copy($conn) && $progress_callback !== null)
+							call_user_func($progress_callback, $query_buf, $lineno, $filename, $copy_bytes, true);
 						break;
+					}
+					$copy_bytes += strlen($copy);
+					if ($progress_callback !== null && $copy_bytes >= $next_copy_progress) {
+						call_user_func($progress_callback, $query_buf, $lineno, $filename, $copy_bytes);
+						$next_copy_progress += 10485760;
 					}
 				}
 			}

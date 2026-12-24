@@ -69,6 +69,11 @@
 
 		// Make it do a download, if necessary
 		if ($_REQUEST['output'] == 'download') {
+			$filename_database = isset($_REQUEST['database']) ? (string) $_REQUEST['database'] : 'database';
+			$filename_database = trim(preg_replace('/[^A-Za-z0-9_-]+/', '_', $filename_database), '_-');
+			if ($filename_database === '') $filename_database = 'database';
+			$dump_filename = $filename_database . '-' . date('Ymd-His');
+
 			// Set headers.  MSIE is totally broken for SSL downloading, so
 			// we need to have it download in-place as plain text
 			if (strstr($_SERVER['HTTP_USER_AGENT'], 'MSIE') && isset($_SERVER['HTTPS'])) {
@@ -82,7 +87,7 @@
 				else
 					$ext = 'txt';
 		
-				header('Content-Disposition: attachment; filename=dump.' . $ext);
+				header('Content-Disposition: attachment; filename="' . $dump_filename . '.' . $ext . '"');
 			}
 		}
 		else {
@@ -307,7 +312,7 @@
 		$misc->printTitle($lang['strexport']);
 		if (isset($msg)) $misc->printMsg($msg);
 
-		echo "<form action=\"dataexport.php\" method=\"post\">\n";
+		echo "<form action=\"dataexport.php\" method=\"post\" data-async=\"export\">\n";
 		echo "<table>\n";
 		echo "<tr><th class=\"data\">{$lang['strformat']}:</th><td><select name=\"d_format\">\n";
 		// COPY and SQL require a table

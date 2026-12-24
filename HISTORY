@@ -1,6 +1,49 @@
 phpPgAdmin History
 ------------------
 
+Version 8.0.0
+-------------
+
+Unreleased
+
+Features:
+* PHP 8.x compatibility (verified on PHP 8.5): replaced constructs removed in PHP 8 (&new, each()) and fixed deprecations (non-canonical (double)/(integer) casts, dynamic properties, ${var} interpolation, null array offsets)
+* PostgreSQL 19 compatibility (verified against a PostgreSQL 19.0 server); PostgreSQL versions above 14 are served by the generic Postgres driver
+* Replaced the bundled ADODB layer with a PDO (pdo_pgsql) based compatibility layer; the native pgsql handle is retained for COPY ... FROM STDIN
+* New Import feature: upload and execute SQL scripts (plain text, or gzip .gz / .zip compressed) at both database and server level; an SQL option is also available in the table data import form
+* Import forms now display the effective maximum upload size derived from the current PHP configuration (upload_max_filesize / post_max_size)
+* Login form: show a loading indicator and disable the submit button while authenticating
+* Loading indicator added to the export, import and SQL query forms: a spinner overlay is shown and the submit buttons are disabled while the operation runs
+* Export and import are now submitted asynchronously through a hidden iframe, so the page stays responsive while large dumps are processed; the result is injected back into the page when the operation finishes
+* SQL editors now autocomplete SQL keywords and schema objects (tables, views, columns, functions and schemas) while typing; Ctrl+Space forces the suggestion list
+* The SQL editor, object finder and query history top bar links now open in a modal dialog over the current page (with a loading indicator while the dialog loads), instead of a separate browser window
+* Replaced the frameset based layout with a single document: the object browser is now a fixed sidebar and the content area is embedded below it, so the sidebar is always visible; the sidebar can be collapsed/expanded from a toggle button, its width can be adjusted by dragging the handle between the sidebar and the content, and both the collapsed state and the width are remembered in the browser. Pages opened outside the layout (deep link, bookmark, new tab) are redirected back into it
+* Server tree requests return XML directly without HTML page chrome
+* Database-list actions now offer per-database Export and Import; server-wide Export and Import tabs are removed to avoid implying a single-database scope
+* Export downloads are named with the database name and a `YYYYMMDD-HHMMSS` timestamp
+
+Bugs:
+* Fix Misc::inisizeToBytes() to recognise the 'G' (gigabyte) suffix
+* Fix PHP 8 deprecation warnings ("Passing null to parameter") when rendering empty form fields for text, numeric and other columns of a new row (Postgres::printField)
+* Fix PHP 8.5 deprecation warnings from passing a null SQL buffer to string functions while importing SQL scripts
+* Align the Laragon Apache mod_fcgid request limit and PHP POST limit so large SQL imports can reach the importer
+* Stream the currently executing SQL statement, results and COPY progress into the import log modal
+* Load asynchronous form strings before the form script initializes and read XHR chunks during loading
+* Avoid the hidden `action` form field shadowing the XHR destination; post SQL imports to the declared importer URL
+* Show an active spinner in the import log while the upload or SQL request is running, respecting reduced-motion preferences
+* Remove redundant page breadcrumbs from Drop/Empty/Vacuum/Analyze/Reindex confirmations opened in the modal; preserve the modal flag for multi-action submits, keep Empty and maintenance results visible until dismissed, refresh the table list on close, and version the modal script by modification time to avoid stale cached behavior
+* Refresh the object browser tree after an SQL import completes
+* Clear the selected import file after processing and show the import log in a closable modal
+* Import now ignores psql meta-commands (\restrict, \unrestrict, \connect, ...) that pg_dump/pg_dumpall emit, so a dump produced by the Export feature can be restored cleanly (previously they caused "syntax error at or near '\'")
+* Uploaded files are now decompressed based on their gzip/zip signature rather than the file name alone, so a plain SQL file with a .gz name (as produced by the server level gzip export) still imports
+* Show export output in a closable modal and open destructive drop/empty confirmations, including multi-action submissions, in the same modal; successful drop actions refresh the object browser
+* Require a file selection before submitting database or server SQL imports
+
+Incompatibilities:
+* Requires PHP 8.0 or later (minimum raised from PHP 7.1)
+* Requires the pdo_pgsql, pgsql, zip and mbstring PHP extensions
+
+
 Version 7.13.0
 --------------
 
@@ -165,7 +208,7 @@ Translations
 * Czech (Marek Cernocky)
 * Greek (Adamantios Diamantidis)
 * Brazillian Portuguese (Fernando Wendt)
-* Galician (Adri·n Chaves Fern·ndez)
+* Galician (Adri√°n Chaves Fern√°ndez)
 
 Incompatabilities
 * No longer support PHP < 5.0
@@ -652,7 +695,7 @@ Bugs
 
 Translations
 * Afrikaans from Petri Jooste
-* Hungarian from Sulyok PÈter
+* Hungarian from Sulyok P√©ter
 * German update from Markus Bertheau
 * Trad. Chinese from Chih-Hsin Lee
 * Hungarian from Peti 

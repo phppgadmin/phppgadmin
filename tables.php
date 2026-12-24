@@ -590,7 +590,7 @@
 	 */
 	function doEmpty($confirm) {
 		global $data, $misc;
-		global $lang;
+		global $lang, $_reload_detail;
 
 		if (empty($_REQUEST['table']) && empty($_REQUEST['ma'])) {
 			doDefault($lang['strspecifytabletoempty']);
@@ -599,7 +599,7 @@
 
 		if ($confirm) {
 			if (isset($_REQUEST['ma'])) {
-				$misc->printTrail('schema');
+				if (empty($_REQUEST['ppa_modal'])) $misc->printTrail('schema');
 				$misc->printTitle($lang['strempty'],'pg.table.empty');
 
 				echo "<form action=\"tables.php\" method=\"post\">\n";
@@ -610,7 +610,7 @@
 				}
 			} // END multi empty
 			else {
-				$misc->printTrail('table');
+				if (empty($_REQUEST['ppa_modal'])) $misc->printTrail('table');
 				$misc->printTitle($lang['strempty'],'pg.table.empty');
 
 				echo "<p>", sprintf($lang['strconfemptytable'], $misc->printVal($_REQUEST['table'])), "</p>\n";
@@ -619,6 +619,8 @@
 				echo "<input type=\"hidden\" name=\"table\" value=\"", htmlspecialchars($_REQUEST['table']), "\" />\n";
 			} // END not multi empty
 
+			if (!empty($_REQUEST['ppa_modal']))
+				echo "<input type=\"hidden\" name=\"ppa_modal\" value=\"1\" />\n";
 			echo "<input type=\"hidden\" name=\"action\" value=\"empty\" />\n";
 			echo $misc->form;
 			echo "<input type=\"submit\" name=\"empty\" value=\"{$lang['strempty']}\" /> <input type=\"submit\" name=\"cancel\" value=\"{$lang['strcancel']}\" />\n";
@@ -629,9 +631,10 @@
 				$msg='';
 				foreach($_REQUEST['table'] as $t) {
 					$status = $data->emptyTable($t);
-					if ($status == 0)
+					if ($status == 0) {
 						$msg.= sprintf('%s: %s<br />', htmlentities($t, ENT_QUOTES, 'UTF-8'), $lang['strtableemptied']);
-					else {
+						if (!empty($_REQUEST['ppa_modal'])) $_reload_detail = true;
+					} else {
 						doDefault(sprintf('%s%s: %s<br />', $msg, htmlentities($t, ENT_QUOTES, 'UTF-8'), $lang['strtableemptiedbad']));
 						return;
 					}
@@ -640,9 +643,10 @@
 			} // END multi empty
 			else {
 				$status = $data->emptyTable($_POST['table']);
-				if ($status == 0)
+				if ($status == 0) {
+					if (!empty($_REQUEST['ppa_modal'])) $_reload_detail = true;
 					doDefault($lang['strtableemptied']);
-				else
+				} else
 					doDefault($lang['strtableemptiedbad']);
 			} // END not multi empty
 		} // END do Empty
@@ -664,7 +668,7 @@
 			//If multi drop
 			if (isset($_REQUEST['ma'])) {
 
-				$misc->printTrail('schema');
+				if (empty($_REQUEST['ppa_modal'])) $misc->printTrail('schema');
 				$misc->printTitle($lang['strdrop'], 'pg.table.drop');
 
 				echo "<form action=\"tables.php\" method=\"post\">\n";
@@ -675,7 +679,7 @@
 				}
 			} else {
 
-				$misc->printTrail('table');
+				if (empty($_REQUEST['ppa_modal'])) $misc->printTrail('table');
 				$misc->printTitle($lang['strdrop'], 'pg.table.drop');
 
 				echo "<p>", sprintf($lang['strconfdroptable'], $misc->printVal($_REQUEST['table'])), "</p>\n";
@@ -684,6 +688,8 @@
 				echo "<input type=\"hidden\" name=\"table\" value=\"", htmlspecialchars($_REQUEST['table']), "\" />\n";
 			}// END if multi drop
 
+			if (!empty($_REQUEST['ppa_modal']))
+				echo "<input type=\"hidden\" name=\"ppa_modal\" value=\"1\" />\n";
 			echo "<input type=\"hidden\" name=\"action\" value=\"drop\" />\n";
 			echo $misc->form;
 			echo "<p><input type=\"checkbox\" id=\"cascade\" name=\"cascade\" /> <label for=\"cascade\">{$lang['strcascade']}</label></p>\n";
@@ -732,6 +738,11 @@
 	function doDefault($msg = '') {
 		global $data, $conf, $misc, $data;
 		global $lang;
+
+		if (!empty($_REQUEST['ppa_modal'])) {
+			$misc->printMsg($msg);
+			return;
+		}
 
 		$misc->printTrail('schema');
 		$misc->printTabs('schema','tables');
@@ -1034,6 +1045,7 @@
 			break;
 		case 'empty':
 			if (isset($_POST['empty'])) doEmpty(false);
+			elseif (isset($_POST['cancel']) && !empty($_REQUEST['ppa_modal'])) doDefault($lang['stroperationcancelled']);
 			else doDefault();
 			break;
 		case 'confirm_empty':
@@ -1041,6 +1053,7 @@
 			break;
 		case 'drop':
 			if (isset($_POST['drop'])) doDrop(false);
+			elseif (isset($_POST['cancel']) && !empty($_REQUEST['ppa_modal'])) doDefault($lang['stroperationcancelled']);
 			else doDefault();
 			break;
 		case 'confirm_drop':

@@ -89,7 +89,7 @@
 	 * Show confirmation of reindex and perform reindex
 	 */
 	function doReindex($type, $confirm=false) {
-		global $script, $data, $misc, $lang, $_reload_browser;
+		global $script, $data, $misc, $lang, $_reload_browser, $_reload_detail;
 
 		if (($type == 'table') && empty($_REQUEST['table']) && empty($_REQUEST['ma'])) {
 			doDefault($lang['strspecifytabletoreindex']);
@@ -98,7 +98,7 @@
 
 		if ($confirm) {
 			if (isset($_REQUEST['ma'])) {
-				$misc->printTrail('schema');
+				if (empty($_REQUEST['ppa_modal'])) $misc->printTrail('schema');
 				$misc->printTitle($lang['strreindex'], 'pg.reindex');
 
 				echo "<form action=\"{$script}\" method=\"post\">\n";
@@ -109,7 +109,7 @@
 				}
 			} // END if multi reindex
 			else {
-				$misc->printTrail($type);
+				if (empty($_REQUEST['ppa_modal'])) $misc->printTrail($type);
 				$misc->printTitle($lang['strreindex'], 'pg.reindex');
 				
 				echo "<form action=\"{$script}\" method=\"post\">\n";
@@ -123,6 +123,8 @@
 					echo "<input type=\"hidden\" name=\"table\" value=\"\" />\n";
 				}
 			}
+			if (!empty($_REQUEST['ppa_modal']))
+				echo "<input type=\"hidden\" name=\"ppa_modal\" value=\"1\" />\n";
 			echo "<input type=\"hidden\" name=\"action\" value=\"reindex\" />\n";
 			
 			if ($data->hasForceReindex())
@@ -140,21 +142,24 @@
 				$msg='';
 				foreach($_REQUEST['table'] as $o) {
 					$status = $data->reindex(strtoupper($type), $o, isset($_REQUEST['reindex_force']));
-					if ($status == 0)
+					if ($status == 0) {
 						$msg.= sprintf('%s: %s<br />', htmlentities($o, ENT_QUOTES, 'UTF-8'), $lang['strreindexgood']);
-					else {
-						doDefault($type, sprintf('%s%s: %s<br />', $msg, htmlentities($o, ENT_QUOTES, 'UTF-8'), $lang['strreindexbad']));
+						if (!empty($_REQUEST['ppa_modal'])) $_reload_detail = true;
+					} else {
+						doDefault(sprintf('%s%s: %s<br />', $msg, htmlentities($o, ENT_QUOTES, 'UTF-8'), $lang['strreindexbad']));
 						return;
 					}
 				}
 				 // Everything went fine, back to the Default page....
-				 $_reload_browser = true;
+				 if ($type == 'table' && !empty($_REQUEST['ppa_modal'])) $_reload_detail = true;
+				 else $_reload_browser = true;
 				 doDefault($msg);
 			}
 			else {
 				$status = $data->reindex(strtoupper($type), $_REQUEST['object'], isset($_REQUEST['reindex_force']));
 				if ($status == 0) {
-					$_reload_browser = true;
+					if ($type == 'table' && !empty($_REQUEST['ppa_modal'])) $_reload_detail = true;
+					else $_reload_browser = true;
 					doAdmin($type, $lang['strreindexgood']);
 				}
 				else
@@ -167,7 +172,7 @@
 	 * Show confirmation of analyze and perform analyze
 	 */
 	function doAnalyze($type, $confirm=false) {
-		global $script, $data, $misc, $lang, $_reload_browser;
+		global $script, $data, $misc, $lang, $_reload_browser, $_reload_detail;
 
 		if (($type == 'table') && empty($_REQUEST['table']) && empty($_REQUEST['ma'])) {
 			doDefault($lang['strspecifytabletoanalyze']);
@@ -176,7 +181,7 @@
 
 		if ($confirm) {
 			if (isset($_REQUEST['ma'])) {
-				$misc->printTrail('schema');
+				if (empty($_REQUEST['ppa_modal'])) $misc->printTrail('schema');
 				$misc->printTitle($lang['stranalyze'], 'pg.analyze');
 
 				echo "<form action=\"{$script}\" method=\"post\">\n";
@@ -187,7 +192,7 @@
 				}
 			} // END if multi analyze
 			else {
-				$misc->printTrail($type);
+				if (empty($_REQUEST['ppa_modal'])) $misc->printTrail($type);
 				$misc->printTitle($lang['stranalyze'], 'pg.analyze');
 				
 				echo "<form action=\"{$script}\" method=\"post\">\n";
@@ -201,6 +206,8 @@
 					echo "<input type=\"hidden\" name=\"table\" value=\"\" />\n";
 				}
 			}
+			if (!empty($_REQUEST['ppa_modal']))
+				echo "<input type=\"hidden\" name=\"ppa_modal\" value=\"1\" />\n";
 			echo "<input type=\"hidden\" name=\"action\" value=\"analyze\" />\n";
 			echo $misc->form;
 
@@ -214,22 +221,25 @@
 				$msg='';
 				foreach($_REQUEST['table'] as $o) {
 					$status = $data->analyzeDB($o);
-					if ($status == 0)
+					if ($status == 0) {
 						$msg.= sprintf('%s: %s<br />', htmlentities($o, ENT_QUOTES, 'UTF-8'), $lang['stranalyzegood']);
-					else {
-						doDefault($type, sprintf('%s%s: %s<br />', $msg, htmlentities($o, ENT_QUOTES, 'UTF-8'), $lang['stranalyzebad']));
+						if (!empty($_REQUEST['ppa_modal'])) $_reload_detail = true;
+					} else {
+						doDefault(sprintf('%s%s: %s<br />', $msg, htmlentities($o, ENT_QUOTES, 'UTF-8'), $lang['stranalyzebad']));
 						return;
 					}
 				}
 				 // Everything went fine, back to the Default page....
-				 $_reload_browser = true;
+				 if ($type == 'table' && !empty($_REQUEST['ppa_modal'])) $_reload_detail = true;
+				 else $_reload_browser = true;
 				 doDefault($msg);
 			}
 			else {
 				//we must pass table here. When empty, analyze the whole db
 				$status = $data->analyzeDB($_REQUEST['table']);
 				if ($status == 0) {
-					$_reload_browser = true;
+					if ($type == 'table' && !empty($_REQUEST['ppa_modal'])) $_reload_detail = true;
+					else $_reload_browser = true;
 					doAdmin($type, $lang['stranalyzegood']);
 				}
 				else
@@ -242,7 +252,7 @@
 	 * Show confirmation of vacuum and perform actual vacuum
 	 */
 	function doVacuum($type, $confirm = false) {
-		global $script, $data, $misc, $lang, $_reload_browser;
+		global $script, $data, $misc, $lang, $_reload_browser, $_reload_detail;
 
 		if (($type == 'table') && empty($_REQUEST['table']) && empty($_REQUEST['ma'])) {
 			doDefault($lang['strspecifytabletovacuum']);
@@ -251,7 +261,7 @@
 
 		if ($confirm) {
 			if (isset($_REQUEST['ma'])) {
-				$misc->printTrail('schema');
+				if (empty($_REQUEST['ppa_modal'])) $misc->printTrail('schema');
 				$misc->printTitle($lang['strvacuum'], 'pg.vacuum');
 
 				echo "<form action=\"{$script}\" method=\"post\">\n";
@@ -262,7 +272,7 @@
 				}
 			} // END if multi vacuum
 			else {
-				$misc->printTrail($type);
+				if (empty($_REQUEST['ppa_modal'])) $misc->printTrail($type);
 				$misc->printTitle($lang['strvacuum'], 'pg.vacuum');
 
 				echo "<form action=\"{$script}\" method=\"post\">\n";
@@ -276,6 +286,8 @@
 					echo "<input type=\"hidden\" name=\"table\" value=\"\" />\n";
 				}
 			}
+			if (!empty($_REQUEST['ppa_modal']))
+				echo "<input type=\"hidden\" name=\"ppa_modal\" value=\"1\" />\n";
 			echo "<input type=\"hidden\" name=\"action\" value=\"vacuum\" />\n";
 			echo $misc->form;
 			echo "<p><input type=\"checkbox\" id=\"vacuum_full\" name=\"vacuum_full\" /> <label for=\"vacuum_full\">{$lang['strfull']}</label></p>\n";
@@ -291,22 +303,25 @@
 				$msg='';
 				foreach($_REQUEST['table'] as $t) {
 					$status = $data->vacuumDB($t, isset($_REQUEST['vacuum_analyze']), isset($_REQUEST['vacuum_full']), isset($_REQUEST['vacuum_freeze']));
-					if ($status == 0)
+					if ($status == 0) {
 						$msg.= sprintf('%s: %s<br />', htmlentities($t, ENT_QUOTES, 'UTF-8'), $lang['strvacuumgood']);
-					else {
-						doDefault($type, sprintf('%s%s: %s<br />', $msg, htmlentities($t, ENT_QUOTES, 'UTF-8'), $lang['strvacuumbad']));
+						if (!empty($_REQUEST['ppa_modal'])) $_reload_detail = true;
+					} else {
+						doDefault(sprintf('%s%s: %s<br />', $msg, htmlentities($t, ENT_QUOTES, 'UTF-8'), $lang['strvacuumbad']));
 						return;
 					}
 				}
 				 // Everything went fine, back to the Default page....
-				 $_reload_browser = true;
+				 if ($type == 'table' && !empty($_REQUEST['ppa_modal'])) $_reload_detail = true;
+				 else $_reload_browser = true;
 				 doDefault($msg);
 			}
 			else {
 				//we must pass table here. When empty, vacuum the whole db
 				$status = $data->vacuumDB($_REQUEST['table'], isset($_REQUEST['vacuum_analyze']), isset($_REQUEST['vacuum_full']), isset($_REQUEST['vacuum_freeze']));
 				if ($status == 0) {
-					$_reload_browser = true;
+					if ($type == 'table' && !empty($_REQUEST['ppa_modal'])) $_reload_detail = true;
+					else $_reload_browser = true;
 					doAdmin($type, $lang['strvacuumgood']);
 				}
 				else
@@ -464,6 +479,11 @@
 	
 	function doAdmin($type, $msg = '') {
 		global $script, $data, $misc, $lang;	
+
+		if (!empty($_REQUEST['ppa_modal'])) {
+			$misc->printMsg($msg);
+			return;
+		}
 
 		$misc->printTrail($type);
 		$misc->printTabs($type,'admin');
@@ -676,7 +696,7 @@
 	}
 	
 	function adminActions($action, $type) {
-		global $script;
+		global $script, $lang;
 		
 		if ($type == 'database') {
 			$_REQUEST['object'] = $_REQUEST['database'];
@@ -709,18 +729,21 @@
 				break;
 			case 'reindex':
 				if (isset($_POST['reindex'])) doReindex($type);
+				elseif (isset($_POST['cancel']) && !empty($_REQUEST['ppa_modal'])) doDefault($lang['stroperationcancelled']);
 				// if multi-action from table canceled: back to the schema default page
 				else if (($type == 'table') && is_array($_REQUEST['object']) ) doDefault();
 				else doAdmin($type);
 				break;
 			case 'analyze':
 				if (isset($_POST['analyze'])) doAnalyze($type);
+				elseif (isset($_POST['cancel']) && !empty($_REQUEST['ppa_modal'])) doDefault($lang['stroperationcancelled']);
 				// if multi-action from table canceled: back to the schema default page
 				else if (($type == 'table') && is_array($_REQUEST['object']) ) doDefault();
 				else doAdmin($type);
 				break;
 			case 'vacuum':
 				if (isset($_POST['vacuum'])) doVacuum($type);
+				elseif (isset($_POST['cancel']) && !empty($_REQUEST['ppa_modal'])) doDefault($lang['stroperationcancelled']);
 				// if multi-action from table canceled: back to the schema default page
 				else if (($type == 'table') && is_array($_REQUEST['object']) ) doDefault();
 				else doAdmin($type);

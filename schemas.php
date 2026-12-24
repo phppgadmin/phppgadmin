@@ -338,7 +338,7 @@
 		$misc->printTabs('schema','export');
 		$misc->printMsg($msg);
 
-		echo "<form action=\"dbexport.php\" method=\"post\">\n";
+		echo "<form action=\"dbexport.php\" method=\"post\" data-async=\"export\">\n";
 		echo "<table>\n";
 		echo "<tr><th class=\"data\">{$lang['strformat']}</th><th class=\"data\" colspan=\"2\">{$lang['stroptions']}</th></tr>\n";
 		// Data only

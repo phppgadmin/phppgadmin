@@ -16,11 +16,11 @@
 	$appName = 'phpPgAdmin';
 
 	// Application version
-	$appVersion = '7.13.0';
+	$appVersion = '8.0.0';
 
 	// PostgreSQL and PHP minimum version
 	$postgresqlMinVer = '7.4';
-	$phpMinVer = '7.2';
+	$phpMinVer = '8.0';
 
 	// Check the version of PHP
 	if (version_compare(phpversion(), $phpMinVer, '<'))
@@ -217,6 +217,9 @@
 	foreach($php_libraries_requirements as $funcname => $lib)
 		if (!function_exists($funcname))
 			$missing_libraries[] = $lib;
+	// PDO is the primary database layer; ensure the PostgreSQL driver is present
+	if (!in_array('pgsql', PDO::getAvailableDrivers()))
+		$missing_libraries[] = 'pdo_pgsql';
 	if ($missing_libraries) {
 		$missing_list = implode(', ', $missing_libraries);
 		$error_missing_template_string = count($missing_libraries) <= 1 ? $lang['strlibnotfound'] : $lang['strlibnotfound_plural'];

@@ -37,6 +37,12 @@
 			exit;
 		}
 
+		// Use a database-specific, timestamped filename for downloads.
+		$filename_database = isset($_REQUEST['database']) ? (string) $_REQUEST['database'] : 'postgresql';
+		$filename_database = trim(preg_replace('/[^A-Za-z0-9_-]+/', '_', $filename_database), '_-');
+		if ($filename_database === '') $filename_database = 'database';
+		$dump_filename = $filename_database . '-' . date('Ymd-His');
+
 		// Make it do a download, if necessary
 		switch($_REQUEST['output']){
 			case 'show':
@@ -50,13 +56,13 @@
 				}
 				else {
 					header('Content-Type: application/download');
-					header('Content-Disposition: attachment; filename=dump.sql');
+					header('Content-Disposition: attachment; filename="' . $dump_filename . '.sql"');
 				}
 				break;
 			case 'gzipped':
 				// MSIE in SSL mode cannot do this - it should never get to this point
 				header('Content-Type: application/download');
-				header('Content-Disposition: attachment; filename=dump.sql.gz');
+				header('Content-Disposition: attachment; filename="' . $dump_filename . '.sql.gz"');
 				break;
 		}
 

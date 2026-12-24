@@ -146,7 +146,7 @@
 		$misc->printTabs('table','export');
 		$misc->printMsg($msg);
 
-		echo "<form action=\"dataexport.php\" method=\"post\">\n";
+		echo "<form action=\"dataexport.php\" method=\"post\" data-async=\"export\">\n";
 		echo "<table>\n";
 		echo "<tr><th class=\"data\">{$lang['strformat']}</th><th class=\"data\" colspan=\"2\">{$lang['stroptions']}</th></tr>\n";
 		// Data only
@@ -204,15 +204,17 @@
 		// Check that file uploads are enabled
 		if (ini_get('file_uploads')) {
 			// Don't show upload option if max size of uploads is zero
-			$max_size = $misc->inisizeToBytes(ini_get('upload_max_filesize'));
-			if (is_double($max_size) && $max_size > 0) {
-				echo "<form action=\"dataimport.php\" method=\"post\" enctype=\"multipart/form-data\">\n";
+			$max_size = $misc->getUploadLimit();
+			if ($max_size > 0) {
+				echo "<p>", sprintf($lang['strmaxuploadsize'], htmlspecialchars($misc->formatBytes($max_size))), "</p>\n";
+				echo "<form action=\"dataimport.php\" method=\"post\" enctype=\"multipart/form-data\" data-async=\"import\">\n";
 				echo "<table>\n";
 				echo "\t<tr>\n\t\t<th class=\"data left required\">{$lang['strformat']}</th>\n";
 				echo "\t\t<td><select name=\"format\">\n";
 				echo "\t\t\t<option value=\"auto\">{$lang['strauto']}</option>\n";
 				echo "\t\t\t<option value=\"csv\">CSV</option>\n";
 				echo "\t\t\t<option value=\"tab\">{$lang['strtabbed']}</option>\n";
+				echo "\t\t\t<option value=\"sql\">SQL</option>\n";
 				if (function_exists('xml_parser_create')) {
 					echo "\t\t\t<option value=\"xml\">XML</option>\n";
 				}

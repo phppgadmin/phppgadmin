@@ -168,131 +168,172 @@
 		return in_array($field, $null_array);
 	}
 
-	$misc->printHeader($lang['strimport']);
-	$misc->printTrail('table');
-	$misc->printTabs('table','import');
+	// When submitted asynchronously (through the hidden iframe used by the
+	// export/import screens) only the result fragment is returned, so it can be
+	// injected into the page that started the import.
+	$async = (isset($_REQUEST['ppa_async']) && $_REQUEST['ppa_async']);
+
+	if (!$async) {
+		$misc->printHeader($lang['strimport']);
+		$misc->printTrail('table');
+		$misc->printTabs('table','import');
+	}
+	else {
+		header('Content-Type: text/html; charset=utf-8');
+	}
 
 	// Check that file is specified and is an uploaded file
 	if (isset($_FILES['source']) && is_uploaded_file($_FILES['source']['tmp_name']) && is_readable($_FILES['source']['tmp_name'])) {
-		
-		$fd = fopen($_FILES['source']['tmp_name'], 'r');
-		// Check that file was opened successfully
-		if ($fd !== false) {		
-			$null_array = loadNULLArray();
-			$status = $data->beginTransaction();
-			if ($status != 0) {
-				$misc->printMsg($lang['strimporterror']);
-				exit;
-			}
 
-			// If format is set to 'auto', then determine format automatically from file name
-			if ($_REQUEST['format'] == 'auto') {
-				$extension = substr(strrchr($_FILES['source']['name'], '.'), 1);
-				switch ($extension) {
-					case 'csv':
-						$_REQUEST['format'] = 'csv';
-						break;
-					case 'txt':
-						$_REQUEST['format'] = 'tab';
-						break;
-					case 'xml':
-						$_REQUEST['format'] = 'xml';
-						break;
-					default:
-						$data->rollbackTransaction();
-						$misc->printMsg($lang['strimporterror-fileformat']);
-						exit;			
+		// Decompress .gz/.zip uploads into a temporary file first
+		$source_is_temp = false;
+		$source_path = $misc->decompressUploadedFile($_FILES['source']['tmp_name'], $_FILES['source']['name'], $source_is_temp);
+
+		if ($source_path === false) {
+			$misc->printMsg($lang['strimporterror-fileformat']);
+			$misc->printFooter();
+			exit;
+		}
+
+		// If format is set to 'auto', then determine format automatically from file name
+		if ($_REQUEST['format'] == 'auto') {
+			// Strip a compression suffix before looking at the real extension
+			$source_name = strtolower($_FILES['source']['name']);
+			foreach (array('.gz', '.zip') as $ext) {
+				if (substr($source_name, -strlen($ext)) === $ext) {
+					$source_name = substr($source_name, 0, -strlen($ext));
+					break;
 				}
 			}
-
-			// Do different import technique depending on file format
-			switch ($_REQUEST['format']) {
+			$extension = substr(strrchr($source_name, '.'), 1);
+			switch ($extension) {
 				case 'csv':
-				case 'tab':
-					// XXX: Length of CSV lines limited to 100k
-					$csv_max_line = 100000;
-					// Set delimiter to tabs or commas
-					if ($_REQUEST['format'] == 'csv') $csv_delimiter = ',';
-					else $csv_delimiter = "\t";
-					// Get first line of field names
-					$fields = fgetcsv($fd, $csv_max_line, $csv_delimiter);
-					$row = 2; //We start on the line AFTER the field names
-					while ($line = fgetcsv($fd, $csv_max_line, $csv_delimiter)) {
-						// Build value map
-						$t_fields = array();
-						$vars = array();
-						$nulls = array();
-						$format = array();
-						$types = array();
-						$i = 0;
-						foreach ($fields as $f) {
-							// Check that there is a column
-							if (!isset($line[$i])) {
-								$misc->printMsg(sprintf($lang['strimporterrorline-badcolumnnum'], $row));
-								exit;
-							}
-							$t_fields[$i] = $f;
-							
-							// Check for nulls
-							if (determineNull($line[$i], $null_array)) {
-								$nulls[$i] = 'on';
-							}
-							// Add to value array
-							$vars[$i] = $line[$i];
-							// Format is always VALUE
-							$format[$i] = 'VALUE';
-							// Type is always text
-							$types[$i] = 'text';
-							$i++;
-						}
-
-						$status = $data->insertRow($_REQUEST['table'], $t_fields, $vars, $nulls, $format, $types);
-						if ($status != 0) {
-							$data->rollbackTransaction();
-							$misc->printMsg(sprintf($lang['strimporterrorline'], $row));
-							exit;
-						}
-						$row++;
-					}
+					$_REQUEST['format'] = 'csv';
+					break;
+				case 'txt':
+					$_REQUEST['format'] = 'tab';
 					break;
 				case 'xml':
-					$parser = xml_parser_create();
-					xml_set_element_handler($parser, '_startElement', '_endElement');
-					xml_set_character_data_handler($parser, '_charHandler');
-					
-					while (!feof($fd)) {
-						$line = fgets($fd, 4096);
-						xml_parse($parser, $line);
-					}
-					
-					xml_parser_free($parser);
+					$_REQUEST['format'] = 'xml';
+					break;
+				case 'sql':
+					$_REQUEST['format'] = 'sql';
 					break;
 				default:
-					// Unknown type
-					$data->rollbackTransaction();
-					$misc->printMsg($lang['strinvalidparam']);
+					if ($source_is_temp) @unlink($source_path);
+					$misc->printMsg($lang['strimporterror-fileformat']);
+					$misc->printFooter();
 					exit;
 			}
-	
-			$status = $data->endTransaction();
-			if ($status != 0) {
-				$misc->printMsg($lang['strimporterror']);
-				exit;
-			}
-			fclose($fd);
+		}
 
+		// SQL scripts are executed statement by statement
+		if ($_REQUEST['format'] == 'sql') {
+			$data->executeScriptFile($source_path);
 			$misc->printMsg($lang['strfileimported']);
 		}
 		else {
-			// File could not be opened
-			$misc->printMsg($lang['strimporterror']);
+			$fd = fopen($source_path, 'r');
+			// Check that file was opened successfully
+			if ($fd !== false) {
+				$null_array = loadNULLArray();
+				$status = $data->beginTransaction();
+				if ($status != 0) {
+					$misc->printMsg($lang['strimporterror']);
+					exit;
+				}
+
+				// Do different import technique depending on file format
+				switch ($_REQUEST['format']) {
+					case 'csv':
+					case 'tab':
+						// XXX: Length of CSV lines limited to 100k
+						$csv_max_line = 100000;
+						// Set delimiter to tabs or commas
+						if ($_REQUEST['format'] == 'csv') $csv_delimiter = ',';
+						else $csv_delimiter = "\t";
+						// Get first line of field names
+						$fields = fgetcsv($fd, $csv_max_line, $csv_delimiter);
+						$row = 2; //We start on the line AFTER the field names
+						while ($line = fgetcsv($fd, $csv_max_line, $csv_delimiter)) {
+							// Build value map
+							$t_fields = array();
+							$vars = array();
+							$nulls = array();
+							$format = array();
+							$types = array();
+							$i = 0;
+							foreach ($fields as $f) {
+								// Check that there is a column
+								if (!isset($line[$i])) {
+									$misc->printMsg(sprintf($lang['strimporterrorline-badcolumnnum'], $row));
+									exit;
+								}
+								$t_fields[$i] = $f;
+
+								// Check for nulls
+								if (determineNull($line[$i], $null_array)) {
+									$nulls[$i] = 'on';
+								}
+								// Add to value array
+								$vars[$i] = $line[$i];
+								// Format is always VALUE
+								$format[$i] = 'VALUE';
+								// Type is always text
+								$types[$i] = 'text';
+								$i++;
+							}
+
+							$status = $data->insertRow($_REQUEST['table'], $t_fields, $vars, $nulls, $format, $types);
+							if ($status != 0) {
+								$data->rollbackTransaction();
+								$misc->printMsg(sprintf($lang['strimporterrorline'], $row));
+								exit;
+							}
+							$row++;
+						}
+						break;
+					case 'xml':
+						$parser = xml_parser_create();
+						xml_set_element_handler($parser, '_startElement', '_endElement');
+						xml_set_character_data_handler($parser, '_charHandler');
+
+						while (!feof($fd)) {
+							$line = fgets($fd, 4096);
+							xml_parse($parser, $line);
+						}
+
+						xml_parser_free($parser);
+						break;
+					default:
+						// Unknown type
+						$data->rollbackTransaction();
+						$misc->printMsg($lang['strinvalidparam']);
+						exit;
+				}
+
+				$status = $data->endTransaction();
+				if ($status != 0) {
+					$misc->printMsg($lang['strimporterror']);
+					exit;
+				}
+				fclose($fd);
+
+				$misc->printMsg($lang['strfileimported']);
+			}
+			else {
+				// File could not be opened
+				$misc->printMsg($lang['strimporterror']);
+			}
 		}
+
+		if ($source_is_temp) @unlink($source_path);
 	}
 	else {
 		// Upload went wrong
 		$misc->printMsg($lang['strimporterror-uploadedfile']);
 	}
 	
-	$misc->printFooter();
+	if (!$async) $misc->printFooter();
 
 ?>

@@ -104,7 +104,7 @@
 		
 		$misc->printTabs($misc->getNavTabs('popup'), 'sql');
 		
-		echo "<form action=\"sql.php\" method=\"post\" enctype=\"multipart/form-data\" target=\"detail\">\n";
+		echo "<form action=\"sql.php\" method=\"post\" enctype=\"multipart/form-data\" target=\"detail\" data-loading=\"\" data-loading-blur=\"\">\n";
 		_printConnection();
 		echo "\n";
 		if (!isset($_REQUEST['search_path']))

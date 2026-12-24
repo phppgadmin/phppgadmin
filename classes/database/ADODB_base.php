@@ -7,7 +7,7 @@
  */
 
 include_once('./libraries/errorhandler.inc.php');
-include_once('./libraries/adodb/adodb.inc.php');
+include_once('./classes/database/DbConnection.php');
 
 class ADODB_base {
 

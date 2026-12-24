@@ -199,7 +199,7 @@
 		echo "\t\t<td class=\"data1\">\n";
 		echo "\t\t\t<select name=\"formEncoding\">\n";
 		echo "\t\t\t\t<option value=\"\"></option>\n";
-		while (list ($key) = each ($data->codemap)) {
+		foreach (array_keys($data->codemap) as $key) {
 		    echo "\t\t\t\t<option value=\"", htmlspecialchars($key), "\"",
 				($key == $_POST['formEncoding']) ? ' selected="selected"' : '', ">",
 				$misc->printVal($key), "</option>\n";
@@ -299,7 +299,7 @@
 		$misc->printTabs('server','export');
 		$misc->printMsg($msg);
 
-		echo "<form action=\"dbexport.php\" method=\"post\">\n";
+		echo "<form action=\"dbexport.php\" method=\"post\" data-async=\"export\">\n";
 		echo "<table>\n";
 		echo "<tr><th class=\"data\">{$lang['strformat']}</th><th class=\"data\">{$lang['stroptions']}</th></tr>\n";
 		// Data only
@@ -338,6 +338,56 @@
 		echo "<input type=\"hidden\" name=\"subject\" value=\"server\" />\n";
 		echo $misc->form;
 		echo "<input type=\"submit\" value=\"{$lang['strexport']}\" /></p>\n";
+		echo "</form>\n";
+	}
+
+	/**
+	 * Displays options for cluster import
+	 */
+	function doImport($msg = '') {
+		global $data, $misc;
+		global $lang;
+
+		$misc->printTrail('server');
+		$misc->printTabs('server','import');
+		$misc->printMsg($msg);
+
+		// Check that file uploads are enabled
+		if (!ini_get('file_uploads')) {
+			echo "<p>{$lang['strnouploads']}</p>\n";
+			return;
+		}
+
+		// Don't show upload option if max size of uploads is zero
+		$max_size = $misc->getUploadLimit();
+		if (!($max_size > 0)) {
+			echo "<p>{$lang['strnouploads']}</p>\n";
+			return;
+		}
+
+		// Let the user pick the target database
+		$databases = $data->getDatabases();
+
+		echo "<p>{$lang['strimportsqlhelp']}</p>\n";
+		echo "<p>", sprintf($lang['strmaxuploadsize'], htmlspecialchars($misc->formatBytes($max_size))), "</p>\n";
+		echo "<form action=\"dbimport.php\" method=\"post\" enctype=\"multipart/form-data\" data-async=\"import\" data-import-stream=\"true\">\n";
+		echo "<table>\n";
+		echo "\t<tr>\n\t\t<th class=\"data left required\">{$lang['strdatabase']}</th>\n";
+		echo "\t\t<td><select name=\"targetdb\">\n";
+		while (!$databases->EOF) {
+			$dbname = $databases->fields['datname'];
+			echo "\t\t\t<option value=\"", htmlspecialchars($dbname), "\">", htmlspecialchars($dbname), "</option>\n";
+			$databases->moveNext();
+		}
+		echo "\t\t</select></td>\n\t</tr>\n";
+		echo "\t<tr>\n\t\t<th class=\"data left required\">{$lang['strfile']}</th>\n";
+		echo "\t\t<td><input type=\"hidden\" name=\"MAX_FILE_SIZE\" value=\"{$max_size}\" />";
+		echo "<input type=\"file\" name=\"source\" required=\"required\" /></td>\n\t</tr>\n";
+		echo "</table>\n";
+		echo "<p><input type=\"hidden\" name=\"action\" value=\"import\" />\n";
+		echo $misc->form;
+		echo "<input type=\"hidden\" name=\"subject\" value=\"server\" />\n";
+		echo "<input type=\"submit\" value=\"{$lang['strimport']}\" /></p>\n";
 		echo "</form>\n";
 	}
 
@@ -426,6 +476,32 @@
 				    )
 				)
 			    )
+			),
+			'export' => array(
+			    'content' => $lang['strexport'],
+			    'attr'=> array (
+				'href' => array (
+				    'url' => 'database.php',
+				    'urlvars' => array (
+					'subject' => 'database',
+					'action' => 'export',
+					'database' => field('datname')
+				    )
+				)
+			    )
+			),
+			'import' => array(
+			    'content' => $lang['strimport'],
+			    'attr'=> array (
+				'href' => array (
+				    'url' => 'database.php',
+				    'urlvars' => array (
+					'subject' => 'database',
+					'action' => 'import',
+					'database' => field('datname')
+				    )
+				)
+			    )
 			)
 		);
 		if ($data->hasAlterDatabase() ) {
@@ -444,6 +520,7 @@
 		    );
 		}
 
+		if (!$misc->isDumpEnabled()) unset($actions['export']);
 		if (!$data->hasTablespaces()) unset($columns['tablespace']);
 		if (!$data->hasServerAdminFuncs()) unset($columns['dbsize']);
 		if (!$data->hasDatabaseCollation()) unset($columns['lc_collate'], $columns['lc_ctype']);
@@ -504,6 +581,9 @@
 	switch ($action) {
 		case 'export':
 			doExport();
+			break;
+		case 'import':
+			doImport();
 			break;
 		case 'save_create':
 			if (isset($_POST['cancel'])) doDefault();

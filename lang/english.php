@@ -115,6 +115,7 @@
 	$lang['strseparator'] = ': ';
 	$lang['strexpand'] = 'Expand';
 	$lang['strcollapse'] = 'Collapse';
+	$lang['strresize'] = 'Resize';
 	$lang['strfind'] = 'Find';
 	$lang['stroptions'] = 'Options';
 	$lang['strrefresh'] = 'Refresh';
@@ -150,6 +151,7 @@
 	$lang['strgotoppage'] = 'back to top';
 	$lang['strtheme'] = 'Theme';
 	$lang['strcluster'] = 'Cluster';
+	$lang['strclose'] = 'Close';
 	
 	// Admin
 	$lang['stradminondatabase'] = 'The following administrative tasks apply on the whole %s database.';
@@ -194,6 +196,24 @@
 	$lang['strimporterrorline'] = 'Import error on line %s.';
 	$lang['strimporterrorline-badcolumnnum'] = 'Import error on line %s: Line does not possess the correct number of columns.';
 	$lang['strimporterror-uploadedfile'] = 'Import error: File could not be uploaded to the server';
+	$lang['strimportfailed'] = 'Import failed.';
+	$lang['stroperationcancelled'] = 'Operation cancelled.';
+	$lang['strimporthttperror'] = 'Import request failed with HTTP status %s.';
+	$lang['strimportstreamerror'] = 'The import progress response could not be read.';
+	$lang['strimportincomplete'] = 'The import ended without a completion message.';
+	$lang['strimportnetworkerror'] = 'A network error interrupted the import.';
+	$lang['strimportaborted'] = 'The import request was cancelled.';
+	$lang['strimportsqlhelp'] = 'Upload a plain-text SQL script (optionally gzip or zip compressed). The file is executed statement by statement against the target database.';
+	$lang['strmaxuploadsize'] = 'Maximum upload size: %s';
+	$lang['strimportingfile'] = 'Importing file: %s';
+	$lang['strimportlog'] = 'Import log';
+	$lang['strimportprogress'] = 'Uploading file and waiting for import progress...';
+	$lang['strimportuploadcomplete'] = 'Upload complete. Waiting for SQL execution progress...';
+	$lang['strimportuploadprogress'] = 'Uploading file: %s%';
+	$lang['strimportstatementprogress'] = 'Line %1$s: Running %2$s';
+	$lang['strimportcopyprogress'] = '%1$s: %2$s processed';
+	$lang['strimportcopycomplete'] = '%1$s completed (%2$s processed).';
+	$lang['strexportresult'] = 'Export output';
 	$lang['strcannotdumponwindows'] = 'Dumping of complex table and schema names on Windows is not supported.';
 	$lang['strinvalidserverparam'] = 'Attempt to connect with invalid server parameter, possibly someone is trying to hack your system.'; 
 	$lang['strnoserversupplied'] = 'No server supplied!';

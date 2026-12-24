@@ -19,13 +19,17 @@
 
 	/**
 	 * This is a callback function to display the result of each separate query
-	 * @param ADORecordSet $rs The recordset returned by the script execetor
+	 * @param $query The SQL query that was executed
+	 * @param $rs The result resource returned by the script executor
+	 * @param $lineno The line number the query started on
+	 * @param $filename Name of the uploaded script (optional)
 	 */
-	function sqlCallback($query, $rs, $lineno) {
+	function sqlCallback($query, $rs, $lineno, $filename = null) {
 		global $data, $misc, $lang, $_connection;
+		if ($filename === null) $filename = isset($_FILES['script']['name']) ? $_FILES['script']['name'] : '';
 		// Check if $rs is false, if so then there was a fatal error
 		if ($rs === false) {
-			echo htmlspecialchars($_FILES['script']['name']), ':', $lineno, ': ', nl2br(htmlspecialchars($_connection->getLastError())), "<br/>\n";
+			echo htmlspecialchars($filename), ':', $lineno, ': ', nl2br(htmlspecialchars($_connection->getLastError())), "<br/>\n";
 		}
 		else {
 			// Print query results

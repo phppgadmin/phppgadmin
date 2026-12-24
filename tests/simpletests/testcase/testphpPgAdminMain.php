@@ -38,7 +38,7 @@ class phpPgAdminGroupTest extends GroupTest
     }
 }
 
-$phpPgAdminTest = &new phpPgAdminGroupTest();
+$phpPgAdminTest = new phpPgAdminGroupTest();
 
 $phpPgAdminTest->run(new HtmlReporter());
 

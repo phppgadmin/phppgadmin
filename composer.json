@@ -4,8 +4,10 @@
     "type": "Application",
     "license": "GPL-2.0+",
     "require": {
-        "php": ">=7.1",
+        "php": ">=8.0",
+		"ext-pdo_pgsql": "*",
 		"ext-pgsql": "*",
+		"ext-zip": "*",
         "ext-mbstring": "*"
     },
     "minimum-stability": "stable",

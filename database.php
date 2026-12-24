@@ -309,7 +309,7 @@
 		$misc->printTabs('database','export');
 		$misc->printMsg($msg);
 
-		echo "<form action=\"dbexport.php\" method=\"post\">\n";
+		echo "<form action=\"dbexport.php\" method=\"post\" data-async=\"export\">\n";
 		echo "<table>\n";
 		echo "<tr><th class=\"data\">{$lang['strformat']}</th><th class=\"data\" colspan=\"2\">{$lang['stroptions']}</th></tr>\n";
 		// Data only
@@ -355,6 +355,45 @@
 		echo "</form>\n";
 	}
 	
+	/**
+	 * Displays options for database import
+	 */
+	function doImport($msg = '') {
+		global $data, $misc;
+		global $lang;
+
+		$misc->printTrail('database');
+		$misc->printTabs('database','import');
+		$misc->printMsg($msg);
+
+		// Check that file uploads are enabled
+		if (!ini_get('file_uploads')) {
+			echo "<p>{$lang['strnouploads']}</p>\n";
+			return;
+		}
+
+		// Don't show upload option if max size of uploads is zero
+		$max_size = $misc->getUploadLimit();
+		if (!($max_size > 0)) {
+			echo "<p>{$lang['strnouploads']}</p>\n";
+			return;
+		}
+
+		echo "<p>{$lang['strimportsqlhelp']}</p>\n";
+		echo "<p>", sprintf($lang['strmaxuploadsize'], htmlspecialchars($misc->formatBytes($max_size))), "</p>\n";
+		echo "<form action=\"dbimport.php\" method=\"post\" enctype=\"multipart/form-data\" data-async=\"import\" data-import-stream=\"true\">\n";
+		echo "<table>\n";
+		echo "\t<tr>\n\t\t<th class=\"data left required\">{$lang['strfile']}</th>\n";
+		echo "\t\t<td><input type=\"hidden\" name=\"MAX_FILE_SIZE\" value=\"{$max_size}\" />";
+		echo "<input type=\"file\" name=\"source\" required=\"required\" /></td>\n\t</tr>\n";
+		echo "</table>\n";
+		echo "<p><input type=\"hidden\" name=\"action\" value=\"import\" />\n";
+		echo $misc->form;
+		echo "<input type=\"hidden\" name=\"subject\" value=\"database\" />\n";
+		echo "<input type=\"submit\" value=\"{$lang['strimport']}\" /></p>\n";
+		echo "</form>\n";
+	}
+
 	/**
 	 * Show the current status of all database variables
 	 */
@@ -587,7 +626,7 @@
 		$misc->printTrail('database');
 		$misc->printTabs('database','sql');
 		echo "<p>{$lang['strentersql']}</p>\n";
-		echo "<form action=\"sql.php\" method=\"post\" enctype=\"multipart/form-data\">\n";
+		echo "<form action=\"sql.php\" method=\"post\" enctype=\"multipart/form-data\" data-loading=\"\">\n";
 		echo "<p>{$lang['strsql']}<br />\n";
 		echo "<textarea style=\"width:100%;\" rows=\"20\" cols=\"50\" name=\"query\">",
 			htmlspecialchars($_SESSION['sqlquery']), "</textarea></p>\n";
@@ -689,6 +728,9 @@
 			break;
 		case 'export':
 			doExport();
+			break;
+		case 'import':
+			doImport();
 			break;
 		case 'signal':
 			doSignal();
